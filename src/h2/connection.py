@@ -1661,6 +1661,12 @@ class H2Connection:
             # remote peer now believes exists.
             if (self._stream_closed_by(frame.stream_id) ==
                     StreamClosedBy.SEND_RST_STREAM):
+                self._closed_streams[frame.promised_stream_id] = (
+                    StreamClosedBy.SEND_RST_STREAM
+                )
+                self.highest_inbound_stream_id = max(
+                    self.highest_inbound_stream_id, frame.promised_stream_id,
+                )
                 f = RstStreamFrame(frame.promised_stream_id)
                 f.error_code = ErrorCodes.REFUSED_STREAM
                 return [f], events
@@ -1687,6 +1693,12 @@ class H2Connection:
             # The parent stream was reset by us, so we presume that
             # PUSH_PROMISE was in flight when we reset the parent stream.
             # So we just reset the new stream.
+            self._closed_streams[frame.promised_stream_id] = (
+                StreamClosedBy.SEND_RST_STREAM
+            )
+            self.highest_inbound_stream_id = max(
+                self.highest_inbound_stream_id, frame.promised_stream_id,
+            )
             f = RstStreamFrame(frame.promised_stream_id)
             f.error_code = ErrorCodes.REFUSED_STREAM
             return [f], events
