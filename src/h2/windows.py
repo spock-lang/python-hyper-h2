@@ -45,7 +45,7 @@ class WindowManager:
         :rtype: ``None``
         """
         self.current_window_size -= size
-        if self.current_window_size < 0:
+        if size and self.current_window_size < 0:
             msg = "Flow control window shrunk below 0"
             raise FlowControlError(msg)
 
