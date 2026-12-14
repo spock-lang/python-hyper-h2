@@ -7,6 +7,7 @@ An implementation of a HTTP/2 connection.
 from __future__ import annotations
 
 import base64
+import collections
 from enum import Enum, IntEnum
 from typing import TYPE_CHECKING, Any
 
@@ -361,6 +362,7 @@ class H2Connection:
             },
         )
         self.remote_settings = Settings(client=not self.config.client_side)
+        self._pending_local_settings_frames: collections.deque[set[SettingCodes | int]] = collections.deque()
 
         # The current value of the connection flow control windows on the
         # connection.
@@ -1123,6 +1125,7 @@ class H2Connection:
         )
         self.state_machine.process_input(ConnectionInputs.SEND_SETTINGS)
         self.local_settings.update(new_settings)
+        self._pending_local_settings_frames.append(set(new_settings.keys()))
         s = SettingsFrame(0)
         s.settings = new_settings
         self._prepare_for_sending([s])
@@ -1987,7 +1990,11 @@ class H2Connection:
         """
         Handle the local settings being ACKed, update internal state.
         """
-        changes = self.local_settings.acknowledge()
+        if self._pending_local_settings_frames:
+            acked_keys = self._pending_local_settings_frames.popleft()
+            changes = self.local_settings.acknowledge(keys=acked_keys)
+        else:
+            changes = self.local_settings.acknowledge()
 
         if SettingCodes.INITIAL_WINDOW_SIZE in changes:
             setting = changes[SettingCodes.INITIAL_WINDOW_SIZE]

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import collections
 import enum
-from collections.abc import Iterator, MutableMapping
+from collections.abc import Iterable, Iterator, MutableMapping
 
 from hyperframe.frame import SettingsFrame
 
@@ -152,18 +152,28 @@ class Settings(MutableMapping[SettingCodes | int, int]):
                     )
                 self._settings[key] = collections.deque([value])
 
-    def acknowledge(self) -> dict[SettingCodes | int, ChangedSetting]:
+    def acknowledge(
+        self,
+        keys: Iterable[SettingCodes | int] | None = None,
+    ) -> dict[SettingCodes | int, ChangedSetting]:
         """
         The settings have been acknowledged, either by the user (remote
         settings) or by the remote peer (local settings).
 
+        :param keys: (optional) Specific setting keys belonging to the
+            acknowledged SETTINGS frame.
         :returns: A dict of {setting: ChangedSetting} that were applied.
         """
         changed_settings: dict[SettingCodes | int, ChangedSetting] = {}
 
         # If there is more than one setting in the list, we have a setting
         # value outstanding. Update them.
-        for k, v in self._settings.items():
+        items = (
+            self._settings.items()
+            if keys is None
+            else ((k, self._settings[k]) for k in keys if k in self._settings)
+        )
+        for k, v in items:
             if len(v) > 1:
                 old_setting = v.popleft()
                 new_setting = v[0]
